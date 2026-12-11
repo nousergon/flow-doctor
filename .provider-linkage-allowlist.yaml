@@ -199,6 +199,8 @@ entries:
       here is the OpenAI-wire-format client, addressed only through an
       operator-supplied base_url, never a hardcoded OpenAI selection. `router`
       additionally pulls the `openai` package transitively via krepis's own
-      `[openai]` extra for krepis.llm.LLMClient.
-    expires: "2026-12-07"
+      `[openai]` extra for krepis.llm.LLMClient. Re-verified 2026-12-11
+      against pyproject.toml; expiry aligned with the OpenAICompatProvider
+      entries above.
+    expires: "2027-02-28"
     tracking: alpha-engine-config-I10225
