@@ -18,4 +18,4 @@ permissions:
 
 jobs:
   guard:
-    uses: nousergon/nousergon-lib/.github/workflows/pr-path-guard.yml@45651a6344e2b46a087ddd351973f6b0379646cd
+    uses: nousergon/nousergon-lib/.github/workflows/pr-path-guard.yml@d73bffce35dda8ec636d2392c57e1391809fa243
