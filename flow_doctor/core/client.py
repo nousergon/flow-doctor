@@ -162,6 +162,12 @@ def _classify_dispatch(d: Dict[str, int]) -> str:
     return DecisionReason.NO_NOTIFIERS.value
 
 
+def _unavailable_streak(outcomes: List[str]) -> int:
+    """Unavailable diagnoses in a row at the head of newest-first *outcomes*."""
+    failed = ActionStatus.FAILED.value
+    return next((i for i, o in enumerate(outcomes) if o != failed), len(outcomes))
+
+
 def _normalize_notify_on(raw: Optional[List[str]]) -> Optional[FrozenSet[str]]:
     """Normalize a config ``notify_on`` list into a severity set, or None.
 
@@ -1595,11 +1601,10 @@ class FlowDoctor:
                     type(self._store).__name__,
                 )
                 return
-            failed = ActionStatus.FAILED.value
-            head = outcomes[:threshold]
-            if len(head) < threshold or any(o != failed for o in head):
+            streak = _unavailable_streak(outcomes)
+            if streak < threshold:
                 return
-            reached_now = len(outcomes) == threshold or outcomes[threshold] != failed
+            reached_now = streak == threshold
             first_today = (
                 not reached_now
                 and self._store.count_actions_today("diagnosis", flow) == 1
@@ -2153,6 +2158,7 @@ class FlowDoctor:
             result["diagnosis_cost_today_usd"] = self._store.get_daily_diagnosis_cost()
             result["remediations_today"] = self._store.count_remediations_today()
             result["diagnosis_enabled"] = self.config.diagnosis.enabled
+            result.update(self._diagnosis_path_status())
             result["remediation_enabled"] = self.config.remediation.enabled
             result["remediation_dry_run"] = self.config.remediation.dry_run
             result["notifiers"] = len(self._notifiers)
@@ -2167,6 +2173,35 @@ class FlowDoctor:
             result["status_error"] = str(e)
 
         return result
+
+    def _diagnosis_path_status(self) -> Dict[str, object]:
+        """Whether this flow's LLM diagnosis path works, for ``status()``.
+
+        The same rule and source as the consecutive-unavailable-diagnosis
+        detector: the store's recent diagnosis outcomes, broken at
+        ``diagnosis.unavailable_alert_after`` failures in a row. The detector
+        pages when the run reaches N; this puts the standing state in every
+        heartbeat, so a dashboard reading heartbeats shows it for as long as
+        it lasts. ``unknown`` means the store cannot answer, never healthy.
+        """
+        threshold = self.config.diagnosis.unavailable_alert_after
+        if self._diagnosis_provider is None or threshold <= 0:
+            return {"diagnosis_path": "disabled"}
+        store = self._store
+        outcomes = (
+            None if store is None
+            else store.recent_diagnosis_outcomes(self.config.flow_name, threshold + 1)
+        )
+        if outcomes is None:
+            return {"diagnosis_path": "unknown"}
+        if not outcomes:
+            return {"diagnosis_path": "untested"}
+        streak = _unavailable_streak(outcomes)
+        return {
+            "diagnosis_path": "broken" if streak >= threshold else "ok",
+            # Capped at threshold + 1: "at least" once past the threshold.
+            "diagnosis_unavailable_streak": streak,
+        }
 
     def log_summary(self, logger: Optional[logging.Logger] = None) -> str:
         """Log a one-line summary of today's activity. Returns the summary string.
@@ -2193,6 +2228,8 @@ class FlowDoctor:
                     if k != DecisionReason.FIRED.value
                 )
                 parts.append(f"suppressed={suppressed}({detail})")
+            if s.get("diagnosis_path") in ("broken", "unknown"):
+                parts.append(f"diagnosis_path={s['diagnosis_path']}")
             parts.append(f"reports={s.get('reports_today', 0)}")
             parts.append(f"diagnoses={s.get('diagnoses_today', 0)}")
             cost = s.get("diagnosis_cost_today_usd", 0)

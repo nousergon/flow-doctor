@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- **`status()`, and so every heartbeat, now says whether the flow's LLM diagnosis path works.** New `diagnosis_path` is `ok`, `broken` (at least `diagnosis.unavailable_alert_after` unavailable diagnoses in a row), `untested`, `unknown` (the store cannot answer) or `disabled`, with `diagnosis_unavailable_streak` (capped at the threshold plus one). It uses the same store outcomes and rule as the consecutive-unavailable-diagnosis detector, which now shares the streak count. The detector pages once when a run reaches the threshold; the heartbeat carries the standing state for as long as it lasts, so a dashboard that reads heartbeats shows it without a separate scheduled check over the changelog corpus. `log_summary()` adds `diagnosis_path=broken|unknown` when it is either.
+
 ### Fixed
 
 - **A `generate-fix` failure now always prints its reason, even when posting the failure comment fails** (alpha-engine-config-I13872). `_comment_failure` printed the reason only after the comment call, so a comment that raised (or returned False) lost the reason from the CI log. It now prints to stderr first and reports a comment that was not posted. A diagnosis-less issue is still filed without the fix label, and an issue with a metadata block still gets it (unchanged, covered by existing tests).

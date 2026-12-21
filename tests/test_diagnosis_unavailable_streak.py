@@ -99,6 +99,21 @@ def test_n_consecutive_unavailable_fires_one_critical(harness):
     assert "route_unconfigured" in (alerts[0].logs or "")
 
 
+def test_heartbeat_status_shows_a_standing_broken_diagnosis_path(harness):
+    """The page fires once; status() (the heartbeat) shows the state while it lasts."""
+    fd, rec, run = harness
+    assert fd.status()["diagnosis_path"] == "untested"
+    run(False, False)
+    assert fd.status()["diagnosis_path"] == "ok"
+    run(False, False)
+    s = fd.status()
+    assert s["diagnosis_path"] == "broken"
+    assert s["diagnosis_unavailable_streak"] == 4
+    assert "diagnosis_path=broken" in fd.log_summary()
+    run(True)
+    assert fd.status()["diagnosis_path"] == "ok"
+
+
 def test_n_minus_one_does_not_fire(harness):
     fd, rec, run = harness
     run(False, False)
