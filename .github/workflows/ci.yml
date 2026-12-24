@@ -86,7 +86,7 @@ jobs:
 
       - name: Run tests with coverage
         run: |
-          python -m coverage run -m pytest tests/ -v --ignore=tests/test_notifications.py
+          python -m coverage run -m pytest tests/ -v
           python -m coverage report
 
       # repository-baseline-policy.md §5.1 — a badge whose value is written by

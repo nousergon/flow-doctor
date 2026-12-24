@@ -86,6 +86,12 @@ def test_resolved_env_var_substitutes(monkeypatch):
     assert _resolve_env_vars("${SOME_TEST_VAR}") == "hello"
 
 
+def test_missing_config_file_raises():
+    """A mistyped path must not yield a monitor with no notifiers."""
+    with pytest.raises(ConfigError, match="config file not found"):
+        FlowDoctor.from_config(config_path="no-such-flow-doctor.yaml")
+
+
 def test_yaml_load_raises_on_unresolved_var():
     """Loading a YAML with an unresolved ${VAR} should raise ConfigError."""
     yaml_content = """
