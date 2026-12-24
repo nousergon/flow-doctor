@@ -78,18 +78,6 @@ class PRCreator:
         return True
 
     @staticmethod
-    def reverse_diff(repo_path: str, diff: str) -> bool:
-        """Undo exactly ``diff`` (``git apply -R``), leaving other edits alone."""
-        result = subprocess.run(
-            ["git", "apply", "-R", "-"],
-            input=diff,
-            cwd=repo_path,
-            capture_output=True,
-            text=True,
-        )
-        return result.returncode == 0
-
-    @staticmethod
     def commit_and_push(
         repo_path: str, branch: str, message: str, paths: Optional[List[str]] = None,
         push_from: Optional[str] = None,

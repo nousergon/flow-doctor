@@ -36,7 +36,9 @@ from flow_doctor.core.models import Diagnosis, Report
 from flow_doctor.notify.base import (
     PREFLIGHT_UNREACHABLE_MARKER,
     Notifier,
+    detail_lines,
     preflight_timeout,
+    severity_emoji,
 )
 
 _logger = logging.getLogger("flow_doctor")
@@ -419,14 +421,8 @@ class TelegramNotifier(Notifier):
         auto_fix: Optional[str] = None,
         resolution: Optional[str] = None,
     ) -> str:
-        severity_emoji = {
-            "critical": "🔴",
-            "error": "🟠",
-            "warning": "🟡",
-        }
-        emoji = severity_emoji.get(report.severity, "⚪")
         lines = [
-            f"{emoji} *\\[{report.severity.upper()}\\] {flow_name}*",
+            f"{severity_emoji(report)} *\\[{report.severity.upper()}\\] {flow_name}*",
             "",
         ]
         message, declared_fix, declared_resolution = _split_declared_footer(
@@ -437,46 +433,7 @@ class TelegramNotifier(Notifier):
         else:
             lines.append(f"*Message:* {message}")
 
-        if report.cascade_source:
-            lines.append(
-                f"_Likely caused by upstream `{report.cascade_source}` failure_"
-            )
-
-        if report.traceback:
-            tb_lines = report.traceback.strip().splitlines()[-5:]
-            lines.append("")
-            lines.append("```")
-            lines.extend(tb_lines)
-            lines.append("```")
-
-        if report.logs:
-            log_lines = report.logs.strip().splitlines()[-20:]
-            lines.append("")
-            lines.append("```")
-            lines.extend(log_lines)
-            lines.append("```")
-
-        if diagnosis:
-            category_emoji = {
-                "TRANSIENT": "🔄", "DATA": "📊", "CODE": "🐛",
-                "CONFIG": "⚙️", "EXTERNAL": "🌐", "INFRA": "🏗️",
-            }.get(diagnosis.category, "❓")
-
-            lines.append("")
-            lines.append(
-                f"*Diagnosis:* {category_emoji} {diagnosis.category} "
-                f"(confidence: {diagnosis.confidence:.0%})"
-            )
-            lines.append(f"_{diagnosis.root_cause[:300]}_")
-
-            if diagnosis.remediation:
-                lines.append(f"\n*Remediation:* {diagnosis.remediation[:300]}")
-        elif report.diagnosis_error:
-            lines.append("")
-            lines.append(f"*Diagnosis:* ⚠️ unavailable")
-            lines.append(f"_{report.diagnosis_error[:300]}_")
-
-        lines.append(f"\n_Report ID: {report.id}_")
+        lines += detail_lines(report, diagnosis)
         informational = (report.severity or "").lower() == "info"
         fix = declared_fix or (INFORMATIONAL if informational else auto_fix) or DEFAULT_AUTO_FIX
         res = declared_resolution or resolution or (

@@ -4,8 +4,7 @@
 on the ``anthropic`` distribution or constructs a direct-Anthropic client
 anywhere (Brian ruling; alpha-engine-config-I7460). Surviving providers:
 ``OpenAICompatProvider`` and ``RouterProvider`` (import directly from
-``flow_doctor.diagnosis.provider``); ``AgentSDKProvider`` (import from
-``flow_doctor.diagnosis.agent_provider``).
+``flow_doctor.diagnosis.provider``).
 """
 
 from flow_doctor.diagnosis.provider import DiagnosisProvider

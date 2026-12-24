@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import List, Optional
+from typing import List
 
 from flow_doctor.storage.base import StorageBackend
 
@@ -10,7 +10,7 @@ from flow_doctor.storage.base import StorageBackend
 class ReplayStore:
     """Queries storage for prior fix rejections to inform new attempts."""
 
-    def __init__(self, storage: StorageBackend):
+    def __init__(self, storage: StorageBackend) -> None:
         self._storage = storage
 
     def get_rejections(self, diagnosis_id: str) -> List[str]:
@@ -25,17 +25,3 @@ class ReplayStore:
             for a in attempts
             if a.rejection_reason
         ]
-
-    def get_rejections_for_flow(
-        self,
-        flow_name: str,
-        error_signature: str,
-    ) -> List[str]:
-        """Get rejection reasons for a flow + error signature combo.
-
-        This is a best-effort lookup — requires the storage backend
-        to support cross-table queries. Falls back to empty list.
-        """
-        # For now, the CLI passes diagnosis_id directly, so this is unused.
-        # Placeholder for future enhancement.
-        return []

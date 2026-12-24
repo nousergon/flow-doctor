@@ -21,7 +21,8 @@ from unittest.mock import MagicMock
 import pytest
 
 from flow_doctor.diagnosis.context import ContextAssembler
-from flow_doctor.diagnosis.provider import RouterProvider, RouterUnresolvable
+from flow_doctor.core.router import RouterUnresolvable
+from flow_doctor.diagnosis.provider import RouterProvider
 from tests.test_diagnosis_provider import _make_context  # noqa: E402
 
 

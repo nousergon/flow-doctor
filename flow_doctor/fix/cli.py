@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.request import Request, urlopen
 
-from flow_doctor.core.config import AutoFixConfig, FlowDoctorConfig, load_config
+from flow_doctor.core.config import FlowDoctorConfig, load_config
 from flow_doctor.core.models import FixAttempt
 from flow_doctor.core.router import RouterUnresolvable
 from flow_doctor.fix.generator import FixGenerator
@@ -240,7 +240,6 @@ def generate_fix(
     affected_files = [f.strip() for f in affected_files_str.split(",") if f.strip()]
     flow_name = metadata.get("flow_name", config.flow_name)
     diagnosis_id = metadata.get("diagnosis_id", "")
-    error_signature = metadata.get("error_signature", "")
 
     # Gate: unfixable category. EXTERNAL (provider outage) / INFRA are not code
     # bugs — there is nothing to patch. A deliberate skip, not a failure.

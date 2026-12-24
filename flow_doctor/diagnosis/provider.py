@@ -16,14 +16,13 @@ from __future__ import annotations
 
 import importlib
 import json
-import os
 import sys
 from abc import ABC, abstractmethod
 from typing import Dict, List, Optional
 
-from flow_doctor.core.constants import DEFAULT_DIAGNOSIS_MODEL, LLM_MAX_TOKENS
+from flow_doctor.core.constants import LLM_MAX_TOKENS
 from flow_doctor.core.models import Diagnosis
-from flow_doctor.core.router import RouterUnresolvable, resolve_router_edge
+from flow_doctor.core.router import resolve_router_edge
 from flow_doctor.diagnosis.context import ContextAssembler, DiagnosisContext
 
 # SFT capture (small-model distillation corpus, config#1541). The diagnosis
@@ -286,7 +285,7 @@ def _parse_llm_json_response(text: str) -> dict:
             pass
 
     # Fallback: return minimal dict
-    print(f"[flow-doctor] WARNING: Could not parse LLM response as JSON", file=sys.stderr)
+    print("[flow-doctor] WARNING: Could not parse LLM response as JSON", file=sys.stderr)
     return {"root_cause": text[:500], "category": "CODE", "confidence": 0.3}
 
 

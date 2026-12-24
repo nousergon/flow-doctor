@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import os
 from abc import ABC, abstractmethod
-from typing import Optional, Set
+from typing import List, Optional, Set
 
 from flow_doctor.core.models import Diagnosis, Report
 
@@ -68,6 +68,41 @@ def preflight_timeout() -> float:
         )
         return DEFAULT_PREFLIGHT_TIMEOUT_S
     return value
+
+
+_SEVERITY_EMOJI = {"critical": "🔴", "error": "🟠", "warning": "🟡"}
+_CATEGORY_EMOJI = {
+    "TRANSIENT": "🔄", "DATA": "📊", "CODE": "🐛",
+    "CONFIG": "⚙️", "EXTERNAL": "🌐", "INFRA": "🏗️",
+}
+
+
+def severity_emoji(report: Report) -> str:
+    """The colored dot that opens a chat message."""
+    return _SEVERITY_EMOJI.get(report.severity, "⚪")
+
+
+def detail_lines(report: Report, diagnosis: Optional[Diagnosis]) -> List[str]:
+    """The part of a chat message below the error, in the Markdown that Slack and Telegram share."""
+    lines: List[str] = []
+    if report.cascade_source:
+        lines.append(f"_Likely caused by upstream `{report.cascade_source}` failure_")
+    for block, keep in ((report.traceback, 5), (report.logs, 20)):
+        if block:
+            lines += ["", "```", *block.strip().splitlines()[-keep:], "```"]
+    if diagnosis:
+        emoji = _CATEGORY_EMOJI.get(diagnosis.category, "❓")
+        lines += [
+            "",
+            f"*Diagnosis:* {emoji} {diagnosis.category} (confidence: {diagnosis.confidence:.0%})",
+            f"_{diagnosis.root_cause[:300]}_",
+        ]
+        if diagnosis.remediation:
+            lines.append(f"\n*Remediation:* {diagnosis.remediation[:300]}")
+    elif report.diagnosis_error:
+        lines += ["", "*Diagnosis:* ⚠️ unavailable", f"_{report.diagnosis_error[:300]}_"]
+    lines.append(f"\n_Report ID: {report.id}_")
+    return lines
 
 
 class Notifier(ABC):
