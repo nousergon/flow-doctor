@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Fixed
+
+- **A config path that does not exist now raises `ConfigError`.** `FlowDoctor.from_config(config_path=...)` ignored a missing file and returned a monitor with no notifiers, so a typo turned alerting off without a word.
+- The README, the reusable fix workflow and the package links name extras, versions and URLs that exist, and `examples/smoke_test.py` no longer tries to reach Telegram and SMTP.
+
 ### Added
 
 - **`status()`, and so every heartbeat, now says whether the flow's LLM diagnosis path works.** New `diagnosis_path` is `ok`, `broken` (at least `diagnosis.unavailable_alert_after` unavailable diagnoses in a row), `untested`, `unknown` (the store cannot answer) or `disabled`, with `diagnosis_unavailable_streak` (capped at the threshold plus one). It uses the same store outcomes and rule as the consecutive-unavailable-diagnosis detector, which now shares the streak count. The detector pages once when a run reaches the threshold; the heartbeat carries the standing state for as long as it lasts, so a dashboard that reads heartbeats shows it without a separate scheduled check over the changelog corpus. `log_summary()` adds `diagnosis_path=broken|unknown` when it is either.

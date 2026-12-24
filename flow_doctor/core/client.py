@@ -263,7 +263,7 @@ class FlowDoctor:
             **kwargs: Inline config overrides (flow_name, repo, notify, ...).
 
         Raises:
-            ConfigError: On invalid config, a missing required notifier
+            ConfigError: On a missing file, invalid config, a missing required notifier
                 field, or an unresolved ``${VAR}`` — only when ``strict``.
         """
         config = load_config(config_path=config_path, **kwargs)

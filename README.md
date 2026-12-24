@@ -7,7 +7,7 @@
 [![PyPI](https://img.shields.io/pypi/v/flow-doctor)](https://pypi.org/project/flow-doctor/)
 [![Typed](https://img.shields.io/badge/typed-PEP_561-blue.svg)]()
 
-Pipeline error handler for Python. Captures exceptions, deduplicates failure signatures, optionally diagnoses root causes with LLMs, routes alerts (Telegram / Slack / email / GitHub / S3 / Web Push / custom), and can generate fix PRs.
+Pipeline error handler for Python. Captures exceptions, deduplicates failure signatures, optionally diagnoses root causes with LLMs, routes alerts (Telegram / Slack / email / GitHub / S3 / Web Push), and can generate fix PRs.
 
 **Typed, IDE-discoverable configuration.** Pydantic v2 models + a fluent `FlowDoctor.builder()` mean you don't need a yaml file — and when you have one, the schema is enforced at load time.
 
@@ -52,8 +52,6 @@ pip install "flow-doctor[all]"                          # everything
 
 Python 3.9+. Core install is dependency-light (pyyaml, pydantic v2 + pydantic-settings, python-dotenv, typing_extensions); each extra pulls only what that capability needs.
 
-> **0.6.0 is in its rc cycle.** `pip install flow-doctor` resolves to the latest stable (`0.5.0`); add `--pre` (e.g. `pip install --pre flow-doctor`) to pull `0.6.0rc1`, or pin `flow-doctor==0.6.0rc1`. **0.6.0 removes the deprecated `flow_doctor.init()`** — see [Migrating](#migrating).
-
 ## Quick Start — `FlowDoctor.builder()` (recommended)
 
 The builder is typed, IDE-discoverable, and works without a yaml file. Notifier credentials fall through to `FLOW_DOCTOR_*` env vars when not passed inline.
@@ -69,7 +67,9 @@ fd = (
 )
 ```
 
-Three idiomatic ways to use the resulting `FlowDoctor` in your pipeline:
+Reports are stored in SQLite, by default in `flow_doctor.db` in the working directory. Choose another path with `.with_store(path=...)`.
+
+Three idiomatic ways to use the resulting `fd` in your pipeline:
 
 ```python
 # 1. Context manager — exception is captured + re-raised
@@ -112,6 +112,8 @@ with flow_doctor.context(flow_name="morning-signal", stage="rank"):
 **`fd.notify_success(...)`** sends a success ping at `Severity.INFO` — for the "pipeline finished OK" signal, not just failures. It's persisted like any report but never triggers diagnosis or remediation, and reaches **only** notifiers that opt into `info` via **`notify_on`**:
 
 ```python
+from flow_doctor import FlowDoctor, TelegramNotifierConfig
+
 fd = (
     FlowDoctor.builder("morning-signal")
     # failures + success pings both go to this channel
@@ -133,6 +135,13 @@ Every notifier also has a diagnosis-category filter, **`notify_on_category`**, a
 The reason this exists: **capturing every error and alerting a human are different jobs**, and conflating them makes your loudest channel (a GitHub issue tracker feeding a real backlog) as noisy as your cheapest one (a log line). A common split:
 
 ```python
+from flow_doctor import (
+    FlowDoctor,
+    GitHubNotifierConfig,
+    S3NotifierConfig,
+    TelegramNotifierConfig,
+)
+
 fd = (
     FlowDoctor.builder("my-service")
     # Capture everything, unfiltered — this is your data-mining/observability
@@ -204,7 +213,9 @@ export FLOW_DOCTOR_TELEGRAM_CHAT_ID=-1001234567890  # negative for supergroups/c
 ```
 
 ```python
-FlowDoctor.builder("pipeline").add_notifier(TelegramNotifierConfig()).build()
+from flow_doctor import FlowDoctor, TelegramNotifierConfig
+
+fd = FlowDoctor.builder("pipeline").add_notifier(TelegramNotifierConfig()).build()
 ```
 
 ## Testing — `flow_doctor.testing` pytest plugin
@@ -237,11 +248,12 @@ def make_pipeline(fd: FlowDoctorProtocol):
 
 ## OpenTelemetry — `flow_doctor.otel`
 
-Pure-Python adapter that serializes a `Report` into an OTel `SpanEvent`-shaped dict — ready to ship to a collector via your existing OTLP exporter today. No `opentelemetry-*` dependency in this release; the bundled OTLP exporter notifier is on the 0.6.0 roadmap.
+Pure-Python adapter that serializes a `Report` into an OTel `SpanEvent`-shaped dict — ready to ship to a collector via your existing OTLP exporter today. It has no `opentelemetry-*` dependency.
 
 ```python
 from flow_doctor.otel import report_to_otel_span_event
 
+report = fd.history(limit=1)[0]  # the latest stored report
 span_event = report_to_otel_span_event(report)
 # {
 #   "resource": {"service.name": "<flow_name>"},
@@ -297,41 +309,18 @@ diagnosis:
   max_daily_cost_usd: 1.00
   unavailable_alert_after: 3   # N consecutive unavailable diagnoses -> CRITICAL (0 = off)
 
-# flow-doctor ships NO default vendor and NO default endpoint. It runs inside
-# your error path, on data you did not choose to send (tracebacks, log tails,
-# source excerpts), so it will not pick an inference vendor for you.
-# `diagnosis.provider` has no default either — omitting it (with
-# `diagnosis.enabled: true`) is a loud ConfigError at config-load time, not a
-# silent fallback to any vendor. There are exactly two valid values:
+# There is no default provider and no default endpoint: flow-doctor runs in
+# your error path, on tracebacks and log tails, so it never picks an inference
+# vendor for you. Omitting `provider` or `base_url` is a ConfigError.
 #
-# `openai_compat` — any OpenAI-compatible chat-completions endpoint (your
-# router, OpenAI, OpenRouter, a self-hosted vLLM, any inference vendor).
-# `base_url` is REQUIRED — the example above. Drop `api_key` to use
-# `FLOW_DOCTOR_*` env fallbacks.
-#
-# BREAKING in 0.13.0: `base_url` previously defaulted to a hardcoded OpenRouter
-# API URL, so `openai_compat` without one sent your diagnosis context there
-# silently. If you relied on that, set it explicitly — the value is in the
-# 0.13.0 CHANGELOG entry.
+# `openai_compat` (above) is any OpenAI-compatible chat-completions endpoint.
+# `router` resolves the model, endpoint and credential through a krepis model
+# router (`pip install "flow-doctor[router]"`), so it takes no `api_key`:
 #
 # diagnosis:
 #   enabled: true
 #   provider: router
 #   model_group: med        # low | med | high | ultra
-#
-# `router` resolves a capability class through a krepis model router
-# (`pip install flow-doctor[router]`) instead of holding a direct provider
-# key at all — for deployments that are themselves a krepis consumer. No
-# `api_key` is read or needed; the model, endpoint and credential are all
-# decided by the router at call time.
-#
-# BREAKING in 0.15.0: `provider: anthropic` (a native-SDK, direct-Anthropic
-# transport) was REMOVED, along with the `anthropic` package as a dependency
-# anywhere in flow-doctor. A config that still names `provider: anthropic`
-# now fails loudly at load time naming the two values above. If you were
-# relying on the old default (omitting `provider:` silently chose
-# `anthropic`), that silent choice was itself the defect this release closes
-# — see the 0.15.0 CHANGELOG entry.
 
 github:
   token: ${GITHUB_TOKEN}
@@ -399,7 +388,7 @@ FLOW_DOCTOR_TELEGRAM_CHAT_ID=-1001234567890
 | `FLOW_DOCTOR_S3_BUCKET` | S3 notifier | `FLOW_DOCTOR_S3_BUCKET` → `CHANGELOG_BUCKET` | S3 notifier config has no explicit `bucket` field |
 | `FLOW_DOCTOR_SKIP_PREFLIGHT` | All notifiers' `validate()` | (literal) | Set to `1` in tests / offline boot to bypass token/preflight network calls |
 
-LLM diagnosis / auto-fix credentials are **not** part of this fallback contract — `diagnosis.api_key` (and, for `provider: openai_compat`, `diagnosis.base_url`) are set directly in `flow-doctor.yaml`, typically via its own `${VAR}` substitution (e.g. `api_key: ${OPENROUTER_API_KEY}`); `provider: router` needs no `api_key` at all — krepis resolves its own credential. There was a `FLOW_DOCTOR_ANTHROPIC_API_KEY` fallback here before 0.15.0; it was dead code (never wired to anything) and was removed along with the rest of the direct-Anthropic transport.
+LLM diagnosis / auto-fix credentials are **not** part of this fallback contract — `diagnosis.api_key` (and, for `provider: openai_compat`, `diagnosis.base_url`) are set directly in `flow-doctor.yaml`, typically via its own `${VAR}` substitution (e.g. `api_key: ${OPENROUTER_API_KEY}`); `provider: router` needs no `api_key` at all — krepis resolves its own credential.
 
 **Precedence** for every field is: explicit value in kwargs/yaml → canonical `FLOW_DOCTOR_*` env var → convention fallbacks in the order listed. The first non-empty value wins. Missing values raise `ConfigError` at construction time naming the specific field and the env vars that would satisfy it.
 
@@ -425,6 +414,8 @@ fd = FlowDoctor.builder("pipeline").add_notifier(TelegramNotifierConfig()).build
 If you genuinely want best-effort init that logs errors but keeps running with no notifiers, opt in explicitly:
 
 ```python
+from flow_doctor import FlowDoctor
+
 fd = FlowDoctor.builder("pipeline").build(strict=False)
 ```
 
@@ -441,7 +432,8 @@ fd = flow_doctor.FlowDoctor.builder("pipeline").add_notifier(
 ).build()
 
 handler = fd.get_handler(level=logging.WARNING)
-logging.getLogger().addHandler(handler)
+logger = logging.getLogger()
+logger.addHandler(handler)
 
 logger.warning("Upstream data is 48h stale")  # → captured + routed
 logger.error("S3 backup failed: AccessDenied")
@@ -473,7 +465,7 @@ with fd.capture_logs(level=logging.INFO):
 
 ### LLM diagnosis
 
-- Structured root cause analysis via Claude: category, confidence, affected files, remediation
+- Structured root cause analysis: category, confidence, affected files, remediation
 - Six categories: `TRANSIENT`, `DATA`, `CODE`, `CONFIG`, `EXTERNAL`, `INFRA`
 - Knowledge base caching — known patterns matched for free before calling the LLM
 - Git context assembly (recent commits, changed files) for better diagnosis accuracy
@@ -487,7 +479,6 @@ with fd.capture_logs(level=logging.INFO):
 - **GitHub issues** — auto-filed with diagnosis, traceback, captured logs, machine-readable metadata
 - **S3** — writes schema-1.0.0 entries to a system-wide changelog corpus
 - **Daily digest** — summarizes rate-limited / suppressed errors at end of day
-- **Custom notifiers** — subclass `flow_doctor.notify.base.Notifier`; the abstract base is a public extension point
 - **Category routing** — `notify_on_category` per notifier, gated on diagnosis category, so noisy/curated channels (GitHub issues) can opt in to only human-actionable categories while cheap channels (Telegram/SNS) still page on everything — see [Category routing](#category-routing--separating-capture-from-alert)
 
 ### Auto-Fix PRs
@@ -495,6 +486,8 @@ with fd.capture_logs(level=logging.INFO):
 Both halves are independently toggleable on the GitHub notifier:
 
 ```python
+from flow_doctor import GitHubNotifierConfig
+
 GitHubNotifierConfig(
     repo="me/app",
     auto_create_issue=True,   # toggle 1: file an issue on failure (default True)
@@ -588,7 +581,7 @@ jobs:
       contents: write
       pull-requests: write
       issues: write
-    uses: nousergon/flow-doctor/.github/workflows/fix.yml@v0.6.0rc6   # pin to a tag
+    uses: nousergon/flow-doctor/.github/workflows/fix.yml@v0.20.0   # pin to a release tag
     secrets: inherit
 ```
 
@@ -635,27 +628,6 @@ jobs:
 
 </details>
 
-<a name="migrating"></a>
-
-## Migrating to 0.6.0
-
-`flow_doctor.init()` was **removed** in 0.6.0 (it was `@deprecated` through 0.5.x). Two drop-in replacements:
-
-```python
-# was: fd = flow_doctor.init(config_path="flow-doctor.yaml")
-# now, same yaml + kwargs contract:
-fd = FlowDoctor.from_config(config_path="flow-doctor.yaml")
-
-# or the typed, IDE-discoverable builder (no yaml):
-fd = (
-    FlowDoctor.builder("pipeline")
-    .add_notifier(TelegramNotifierConfig())
-    .build()
-)
-```
-
-Existing `flow-doctor.yaml` files keep working unchanged via `from_config`. The omnibus `NotifyChannelConfig` is no longer a public/deprecated surface — construct typed `*NotifierConfig` objects from `flow_doctor.notify` instead.
-
 ## Architecture
 
 ```
@@ -663,7 +635,7 @@ flow_doctor/
   core/           # Client, builder, config (Pydantic v2), models, dedup,
                   # rate limiting, scrubber, logging handler, contextvars
   _protocol.py    # FlowDoctorProtocol public contract
-  notify/         # Telegram, Slack, Email, GitHub, S3 — concrete notifiers
+  notify/         # Telegram, Slack, Email, GitHub, S3, Web Push notifiers
                   # + typed Pydantic config models (discriminated union)
   diagnosis/      # LLM provider, context assembly, knowledge base, git context
   digest/         # Daily digest generator
@@ -678,14 +650,14 @@ flow_doctor/
 ## Development
 
 ```bash
-git clone https://github.com/cipher813/flow-doctor.git
+git clone https://github.com/nousergon/flow-doctor.git
 cd flow-doctor
 python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev,diagnosis]"
+pip install -e ".[dev,diagnosis-openai]"
 
-python -m pytest tests/ -x -q                          # 414 tests
+python -m pytest tests/ -x -q
 python -m coverage run -m pytest && python -m coverage report  # coverage
-python examples/smoke_test.py              # end-to-end smoke test
+python examples/smoke_test.py              # offline tour of the API
 ```
 
 ## License

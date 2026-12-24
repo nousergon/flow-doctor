@@ -1,14 +1,7 @@
-"""
-Smoke test for Flow Doctor (0.5.0rc+ surface).
+"""Offline tour of the Flow Doctor API.
 
-Exercises the recommended FlowDoctor.builder() entry point, the typed
-TelegramNotifierConfig (without actually firing — no real bot token
-required), the flow_doctor.context() contextvars layer, the
-report_async() coroutine, and the historical report-handling features
-(guard / monitor / dedup / capture_logs / secret scrubbing /
-never-crash-the-caller). All sqlite, no network.
-
-Run from the flow-doctor repo root::
+Reports go to a temporary SQLite file and no notifier is configured, so nothing
+is sent anywhere. Run from the repository root::
 
     python examples/smoke_test.py
 """
@@ -22,57 +15,28 @@ import tempfile
 
 import flow_doctor
 from flow_doctor import (
-    EmailNotifierConfig,
     FlowDoctor,
     FlowDoctorProtocol,
-    TelegramNotifierConfig,
 )
 
 db_path = os.path.join(tempfile.gettempdir(), "fd_smoke_test.db")
 if os.path.exists(db_path):
     os.remove(db_path)
 
-# Skip notifier preflight network calls — this smoke test runs offline
-# and the fake credentials below would otherwise trip /getMe and the
-# Gmail SMTP banner. Downstream consumers should NOT set this in prod.
-os.environ["FLOW_DOCTOR_SKIP_PREFLIGHT"] = "1"
+# The handled exceptions below are the point of the tour, not faults.
+logging.getLogger("flow_doctor").setLevel(logging.CRITICAL)
 
-# ---------------------------------------------------------------------------
-# Build a FlowDoctor with the recommended (0.5.0rc+) builder API.
-# Telegram is the recommended default; we wire fake creds since the
-# smoke test stays offline.
-# ---------------------------------------------------------------------------
 fd: FlowDoctorProtocol = (
     FlowDoctor.builder("smoke-test")
-    .with_repo("your-org/your-repo", owner="@your-username")
     .with_store(path=db_path)
     .with_dedup(cooldown_minutes=60)
-    .add_notifier(
-        TelegramNotifierConfig(
-            bot_token="123:fake-smoke-token",
-            chat_id=-1001234567890,
-            # message_thread_id=42,  # optional: forum-topic routing
-        )
-    )
-    # A second notifier to demonstrate the discriminated union — also
-    # fake creds since we stay offline.
-    .add_notifier(
-        EmailNotifierConfig(
-            sender="alerts@example.com",
-            recipients=["oncall@example.com"],
-            smtp_password="fake-app-password",
-        )
-    )
     .build()
 )
 
 print("=" * 60)
-print("FLOW DOCTOR — SMOKE TEST (0.5.0rc+ surface)")
+print("FLOW DOCTOR — SMOKE TEST")
 print("=" * 60)
-print(f"Built via: FlowDoctor.builder()  →  satisfies FlowDoctorProtocol: "
-      f"{isinstance(fd, FlowDoctorProtocol)}")
-print(f"Notifiers: {len(fd.config.notify)} "
-      f"({', '.join(n.type for n in fd.config.notify)})")
+print(f"Satisfies FlowDoctorProtocol: {isinstance(fd, FlowDoctorProtocol)}")
 
 
 # --- Test 1: Exception report ---

@@ -96,10 +96,10 @@ dev = [
 dev-sft = ["krepis>=0.17.0"]
 
 [project.urls]
-Homepage = "https://github.com/cipher813/flow-doctor"
-Repository = "https://github.com/cipher813/flow-doctor"
-Issues = "https://github.com/cipher813/flow-doctor/issues"
-Changelog = "https://github.com/cipher813/flow-doctor/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/nousergon/flow-doctor"
+Repository = "https://github.com/nousergon/flow-doctor"
+Issues = "https://github.com/nousergon/flow-doctor/issues"
+Changelog = "https://github.com/nousergon/flow-doctor/blob/main/CHANGELOG.md"
 
 [project.scripts]
 flow-doctor = "flow_doctor.fix.cli:main"
