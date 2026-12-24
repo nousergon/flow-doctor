@@ -69,7 +69,7 @@ class GitHubNotifier(Notifier):
         *,
         auto_fix_pr: bool = False,
         fix_label: str = "flow-doctor:fix",
-    ):
+    ) -> None:
         self.repo = repo
         self.token = token
         self.labels = labels or ["flow-doctor"]
@@ -652,7 +652,7 @@ class GitHubNotifier(Notifier):
                 sections.append(f"\n**Auto-fixable:** {fixable}")
         elif report.diagnosis_error:
             sections.append("\n## Diagnosis")
-            sections.append(f"⚠️ **Unavailable** — diagnosis was attempted and failed:")
+            sections.append("⚠️ **Unavailable** — diagnosis was attempted and failed:")
             sections.append(f"```\n{report.diagnosis_error}\n```")
 
         # Traceback
@@ -664,7 +664,7 @@ class GitHubNotifier(Notifier):
         if report.logs:
             log_lines = report.logs.strip().splitlines()[-30:]
             sections.append("\n## Captured Logs (last 30 lines)")
-            sections.append(f"```\n" + "\n".join(log_lines) + "\n```")
+            sections.append("```\n" + "\n".join(log_lines) + "\n```")
 
         sections.append("\n---\n*Created by [Flow Doctor](https://github.com/brianmcmahon/flow-doctor)*")
 

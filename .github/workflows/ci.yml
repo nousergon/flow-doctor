@@ -46,6 +46,7 @@ jobs:
         run: |
           set -euo pipefail
           pip install --quiet basedpyright==1.40.2 ruff==0.17.1
+          ruff check --select F flow_doctor  # unused imports and names, undefined names
           basedpyright
           if ! git diff --quiet -- .basedpyright/baseline.json; then
             echo "::warning::type errors were fixed but .basedpyright/baseline.json was not shrunk; run basedpyright locally and commit the smaller baseline."
@@ -85,7 +86,7 @@ jobs:
 
       - name: Run tests with coverage
         run: |
-          python -m coverage run -m pytest tests/ -v --ignore=tests/test_notifications.py
+          python -m coverage run -m pytest tests/ -v
           python -m coverage report
 
       # repository-baseline-policy.md §5.1 — a badge whose value is written by

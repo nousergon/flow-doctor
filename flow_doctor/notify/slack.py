@@ -7,10 +7,9 @@ import logging
 import sys
 from typing import Optional
 from urllib.request import Request, urlopen
-from urllib.error import URLError
 
 from flow_doctor.core.models import Diagnosis, Report
-from flow_doctor.notify.base import Notifier
+from flow_doctor.notify.base import Notifier, detail_lines, severity_emoji
 
 _logger = logging.getLogger("flow_doctor")
 
@@ -18,7 +17,7 @@ _logger = logging.getLogger("flow_doctor")
 class SlackNotifier(Notifier):
     """Send alerts via Slack incoming webhook."""
 
-    def __init__(self, webhook_url: str, channel: Optional[str] = None):
+    def __init__(self, webhook_url: str, channel: Optional[str] = None) -> None:
         self.webhook_url = webhook_url
         self.channel = channel
 
@@ -67,14 +66,8 @@ class SlackNotifier(Notifier):
         flow_name: str,
         diagnosis: Optional[Diagnosis] = None,
     ) -> str:
-        severity_emoji = {
-            "critical": "🔴",
-            "error": "🟠",
-            "warning": "🟡",
-        }
-        emoji = severity_emoji.get(report.severity, "⚪")
         lines = [
-            f"{emoji} *[{report.severity.upper()}] {flow_name}*",
+            f"{severity_emoji(report)} *[{report.severity.upper()}] {flow_name}*",
             "",
         ]
         if report.error_type:
@@ -82,41 +75,5 @@ class SlackNotifier(Notifier):
         else:
             lines.append(f"*Message:* {report.error_message}")
 
-        if report.cascade_source:
-            lines.append(f"_Likely caused by upstream `{report.cascade_source}` failure_")
-
-        if report.traceback:
-            # Show last 5 lines of traceback
-            tb_lines = report.traceback.strip().splitlines()[-5:]
-            lines.append("")
-            lines.append("```")
-            lines.extend(tb_lines)
-            lines.append("```")
-
-        if report.logs:
-            log_lines = report.logs.strip().splitlines()[-20:]
-            lines.append("")
-            lines.append("```")
-            lines.extend(log_lines)
-            lines.append("```")
-
-        # Diagnosis enrichment
-        if diagnosis:
-            category_emoji = {
-                "TRANSIENT": "🔄", "DATA": "📊", "CODE": "🐛",
-                "CONFIG": "⚙️", "EXTERNAL": "🌐", "INFRA": "🏗️",
-            }.get(diagnosis.category, "❓")
-
-            lines.append("")
-            lines.append(f"*Diagnosis:* {category_emoji} {diagnosis.category} (confidence: {diagnosis.confidence:.0%})")
-            lines.append(f"_{diagnosis.root_cause[:300]}_")
-
-            if diagnosis.remediation:
-                lines.append(f"\n*Remediation:* {diagnosis.remediation[:300]}")
-        elif report.diagnosis_error:
-            lines.append("")
-            lines.append(f"*Diagnosis:* ⚠️ unavailable")
-            lines.append(f"_{report.diagnosis_error[:300]}_")
-
-        lines.append(f"\n_Report ID: {report.id}_")
+        lines += detail_lines(report, diagnosis)
         return "\n".join(lines)

@@ -475,12 +475,13 @@ def load_config(
 
     if config_path:
         path = Path(config_path)
-        if path.exists():
-            with open(path) as f:
-                raw = yaml.safe_load(f) or {}
-            for section in skip_sections:
-                raw.pop(section, None)
-            raw = _resolve_dict(raw)
+        if not path.is_file():
+            raise ConfigError(f"config file not found: {path}")
+        with open(path) as f:
+            raw = yaml.safe_load(f) or {}
+        for section in skip_sections:
+            raw.pop(section, None)
+        raw = _resolve_dict(raw)
 
     # Merge inline kwargs (they override YAML values)
     for k, v in kwargs.items():

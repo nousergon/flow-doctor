@@ -37,7 +37,7 @@ on:
         type: string
         default: "3.12"
       requirements-file:
-        description: "Path to the caller repo's requirements file (installed if present; brings the pinned flow-doctor[diagnosis,s3] via the lib pin)"
+        description: "Path to the caller repo's requirements file (installed if present; brings the pinned flow-doctor[diagnosis-openai,s3] via the lib pin)"
         type: string
         default: "requirements.txt"
       config-path:
@@ -45,7 +45,7 @@ on:
         type: string
         default: "flow-doctor.yaml"
       extra-pip-install:
-        description: "Optional extra pip install args (e.g. 'flow-doctor[diagnosis,s3]==0.6.0rc6' if the caller's requirements don't bring the diagnosis extra)"
+        description: "Optional extra pip install args (e.g. 'flow-doctor[diagnosis-openai,s3]==0.20.0' if the caller's requirements don't bring the diagnosis extra)"
         type: string
         default: ""
     secrets:

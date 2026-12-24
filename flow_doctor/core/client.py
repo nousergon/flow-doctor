@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, FrozenSet, Generator, Lis
 
 if TYPE_CHECKING:
     from flow_doctor.core.builder import FlowDoctorBuilder
+    from flow_doctor.core.handler import FlowDoctorHandler
 
 from flow_doctor.core._context import own_llm_call_scope
 from flow_doctor.core.config import FlowDoctorConfig, load_config
@@ -263,7 +264,7 @@ class FlowDoctor:
             **kwargs: Inline config overrides (flow_name, repo, notify, ...).
 
         Raises:
-            ConfigError: On invalid config, a missing required notifier
+            ConfigError: On a missing file, invalid config, a missing required notifier
                 field, or an unresolved ``${VAR}`` — only when ``strict``.
         """
         config = load_config(config_path=config_path, **kwargs)

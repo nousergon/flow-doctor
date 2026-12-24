@@ -1,14 +1,10 @@
 """OpenTelemetry-compatible serialization for ``Report``.
 
-Pure-Python adapter — no ``opentelemetry-*`` dependency. The actual
-exporter (which would speak OTLP to a collector) is deferred to v0.6.0
-so the optional ``opentelemetry-exporter-otlp`` dep family can land in
-its own release cycle. What ships here is the shape that exporter will
-emit, so callers running on Datadog / Honeycomb / Grafana Cloud /
-Sentry-via-OTel can already convert reports to OTel ``SpanEvent``
-dicts and ship them through their own collector today.
+Pure-Python adapter with no ``opentelemetry-*`` dependency: it converts a
+report to the shape of an OTel ``SpanEvent``, which the caller ships through
+its own collector (Datadog, Honeycomb, Grafana Cloud, Sentry-via-OTel).
 
-Field mapping (plan table):
+Field mapping:
 
 ==================  =========================================
 Flow Doctor field   OTel SpanEvent field
@@ -92,9 +88,7 @@ def report_to_otel_span_event(
 ) -> Dict[str, Any]:
     """Serialize a :class:`Report` to an OTel ``SpanEvent``-shaped dict.
 
-    The result is JSON-safe and ready to fan-out to any OTel collector
-    via a future ``OTelExporter`` notifier (v0.6.0) or via the caller's
-    own collector today. Top-level shape::
+    The result is JSON-safe and ready to fan-out to any OTel collector. Top-level shape::
 
         {
             "resource": {"service.name": "<flow_name>"},
