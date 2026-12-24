@@ -37,4 +37,8 @@ __all__ = [
     "context",
     "current_context",
 ]
-__version__ = "0.21.0"
+
+try:
+    from flow_doctor._version import __version__
+except ImportError:  # a source tree that was never built or installed
+    __version__ = "0.0.0"

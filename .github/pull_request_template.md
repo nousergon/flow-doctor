@@ -10,7 +10,7 @@ Rules: nous-ergon-ops policies/change-control-policy.md § PR body requirements.
 
 Before opening, confirm (do not paste into the body):
   - tests added/updated; `pytest` passes; the coverage floor in pyproject.toml is a ratchet, never lowered
-  - CHANGELOG.md updated; `pyproject.toml::version` bumped if flow_doctor/** changed (version-bump-check.yml)
+  - CHANGELOG.md updated; no version is edited, publish.yml tags the next one
   - no secrets or proprietary prompt content; fail-loud preserved outside the capture-path degrade exception
 -->
 
