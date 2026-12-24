@@ -8,10 +8,8 @@ from __future__ import annotations
 
 import json
 import logging
-import sys
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from typing import TYPE_CHECKING, Any, Dict, List, Optional
+from typing import TYPE_CHECKING, Any, List, Optional
 
 from flow_doctor.remediation.decision_gate import Decision, DecisionType
 from flow_doctor.remediation.playbook import RemediationAction, RemediationType
@@ -46,13 +44,13 @@ class RemediationExecutor:
     def __init__(
         self,
         dry_run: bool = True,
-        ssm_client=None,
-        sfn_client=None,
-        ec2_client=None,
-        store=None,
+        ssm_client: Any = None,  # pyright: ignore[reportExplicitAny]
+        sfn_client: Any = None,  # pyright: ignore[reportExplicitAny]
+        ec2_client: Any = None,  # pyright: ignore[reportExplicitAny]
+        store: Any = None,  # pyright: ignore[reportExplicitAny]
         telegram_notifier: "Optional[TelegramNotifier]" = None,
         telegram_webhook_url: Optional[str] = None,
-    ):
+    ) -> None:
         """
         Args:
             telegram_notifier: First-class ``TelegramNotifier`` to route

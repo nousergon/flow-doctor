@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "flow-doctor"
-version = "0.20.0"
+version = "0.21.0"
 description = "Pipeline error handler: capture, deduplicate, diagnose, and auto-fix failures."
 readme = "README.md"
 requires-python = ">=3.9"
@@ -65,11 +65,6 @@ slack = ["requests>=2.28"]
 diagnosis-openai = ["openai>=1.40"]
 remediation = ["boto3>=1.26"]
 s3 = ["boto3>=1.26"]
-# claude-agent-sdk is a HARNESS (drives the `claude` CLI over a
-# subprocess/MCP boundary), not a direct Anthropic API client — its own
-# declared deps are anyio/jsonschema/mcp/sniffio/typing_extensions, with no
-# transitive `anthropic` (measured against its PyPI requires_dist, 2026-08).
-agent = ["claude-agent-sdk>=0.1"]
 # SFT capture for small-model distillation (config#1541). Emits each diagnosis
 # call as a canonical krepis SFT v3 record when the fleet capture switch is set.
 # krepis is MIT (no AGPL seam) — the same non-AGPL path morning-signal uses.

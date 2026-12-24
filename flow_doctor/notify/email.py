@@ -24,7 +24,7 @@ class EmailNotifier(Notifier):
         smtp_host: str = "smtp.gmail.com",
         smtp_port: int = 587,
         smtp_password: Optional[str] = None,
-    ):
+    ) -> None:
         self.sender = sender
         self.recipients = [r.strip() for r in recipients.split(",")]
         self.smtp_host = smtp_host
@@ -104,11 +104,11 @@ class EmailNotifier(Notifier):
             if diagnosis.remediation:
                 lines.append(f"\nRemediation:\n{diagnosis.remediation}")
             if diagnosis.affected_files:
-                lines.append(f"\nAffected Files:")
+                lines.append("\nAffected Files:")
                 for f in diagnosis.affected_files:
                     lines.append(f"  - {f}")
             if diagnosis.alternative_hypotheses:
-                lines.append(f"\nAlternative Hypotheses:")
+                lines.append("\nAlternative Hypotheses:")
                 for h in diagnosis.alternative_hypotheses:
                     lines.append(f"  - {h}")
             if diagnosis.auto_fixable is not None:

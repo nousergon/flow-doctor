@@ -88,7 +88,7 @@ SEVERITY_MAP: Dict[str, str] = {
 # unconditionally made 18 tests fail in CI while passing on any machine that
 # happened to have boto3 installed — the bound is real where it matters and
 # unavailable exactly where it is meaningless.
-def _bounded_s3_client():
+def _bounded_s3_client() -> Any:  # pyright: ignore[reportExplicitAny]  # boto3 ships no stubs
     import boto3
 
     try:
@@ -141,7 +141,7 @@ class S3Notifier(Notifier):
         entry_prefix: str = "changelog/entries",
         default_root_cause_category: str = "code_bug",
         default_resolution_type: Optional[str] = None,
-    ):
+    ) -> None:
         self.bucket = bucket
         self.subsystem = subsystem
         self.entry_prefix = entry_prefix.strip("/")
@@ -184,7 +184,7 @@ class S3Notifier(Notifier):
         if os.environ.get("FLOW_DOCTOR_SKIP_PREFLIGHT") == "1":
             return
         try:
-            import boto3
+            import boto3  # noqa: F401
         except ImportError as e:
             raise RuntimeError(
                 "S3Notifier requires boto3. Install with: "

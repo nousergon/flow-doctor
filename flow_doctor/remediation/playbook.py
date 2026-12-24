@@ -72,7 +72,7 @@ class PlaybookPattern:
 class Playbook:
     """Manages the remediation playbook and matches failures to actions."""
 
-    def __init__(self, patterns: Optional[List[PlaybookPattern]] = None):
+    def __init__(self, patterns: Optional[List[PlaybookPattern]] = None) -> None:
         self.patterns = patterns or []
 
     def match(
@@ -86,15 +86,3 @@ class Playbook:
             if pattern.matches(error_type, error_message, flow_name):
                 return pattern
         return None
-
-    def match_all(
-        self,
-        error_type: Optional[str],
-        error_message: str,
-        flow_name: Optional[str] = None,
-    ) -> List[PlaybookPattern]:
-        """Find all matching patterns for the given error."""
-        return [
-            p for p in self.patterns
-            if p.matches(error_type, error_message, flow_name)
-        ]

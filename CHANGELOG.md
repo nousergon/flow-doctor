@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Removed
+
+- **`AgentSDKProvider` and the `agent` extra.** No config value selected the provider, nothing imported it and no test ran it. Use `openai_compat` or `router`.
+- Four functions without a caller: `PRCreator.reverse_diff`, `ReplayStore.get_rejections_for_flow` (it always returned an empty list), `Playbook.match_all` and `is_agent_sdk_available`.
+
+### Changed
+
+- The Slack and Telegram notifiers build the shared part of a message (cascade source, traceback, body, diagnosis, report id) in one place, `notify/base.py`. The text is unchanged.
+
 ### Added
 
 - **`status()`, and so every heartbeat, now says whether the flow's LLM diagnosis path works.** New `diagnosis_path` is `ok`, `broken` (at least `diagnosis.unavailable_alert_after` unavailable diagnoses in a row), `untested`, `unknown` (the store cannot answer) or `disabled`, with `diagnosis_unavailable_streak` (capped at the threshold plus one). It uses the same store outcomes and rule as the consecutive-unavailable-diagnosis detector, which now shares the streak count. The detector pages once when a run reaches the threshold; the heartbeat carries the standing state for as long as it lasts, so a dashboard that reads heartbeats shows it without a separate scheduled check over the changelog corpus. `log_summary()` adds `diagnosis_path=broken|unknown` when it is either.

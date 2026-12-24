@@ -7,7 +7,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional
 
-from flow_doctor.core.models import Action, Diagnosis, Report
+from flow_doctor.core.models import Action, Report
 from flow_doctor.notify.base import Notifier
 from flow_doctor.storage.base import StorageBackend
 
@@ -15,7 +15,7 @@ from flow_doctor.storage.base import StorageBackend
 class DigestGenerator:
     """Generates and sends daily digest of suppressed/degraded reports."""
 
-    def __init__(self, store: StorageBackend):
+    def __init__(self, store: StorageBackend) -> None:
         self.store = store
 
     def generate(self, since: Optional[datetime] = None) -> Optional[str]:
@@ -57,7 +57,7 @@ class DigestGenerator:
                 report.severity, "⚪"
             )
 
-            lines.append(f"---")
+            lines.append("---")
             lines.append(f"### {severity_badge} {report.flow_name}")
             lines.append(f"**Time:** {report.created_at.strftime('%H:%M UTC')}")
 

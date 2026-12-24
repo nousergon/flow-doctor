@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any, Callable, Dict, FrozenSet, Generator, Lis
 
 if TYPE_CHECKING:
     from flow_doctor.core.builder import FlowDoctorBuilder
+    from flow_doctor.core.handler import FlowDoctorHandler
 
 from flow_doctor.core._context import own_llm_call_scope
 from flow_doctor.core.config import FlowDoctorConfig, load_config
