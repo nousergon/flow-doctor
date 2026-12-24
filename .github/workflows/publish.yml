@@ -5,7 +5,8 @@ name: Publish to PyPI
 # (setuptools-scm in pyproject.toml), so no pull request edits a version and nothing pushes a commit to main.
 #
 # For a minor or major release, push an annotated tag (git tag -a v1.2.0) on the newest main commit and start this
-# workflow by hand. After a failed run, the next run on main (or one started by hand) publishes what is missing.
+# workflow by hand. The next run after a failed one publishes its changes: as the same version, or, when the package
+# changed again, only as a newer version that holds them too. "Re-run failed jobs" still publishes the skipped one.
 # PyPI's trusted publisher names this file and the environment "pypi": renaming either stops publishing.
 
 on:
