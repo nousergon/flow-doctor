@@ -1,82 +1,82 @@
 name: Publish to PyPI
 
-# Publishing triggers on every push to main and is idempotent via
-# skip-existing: a version bump in flow_doctor/__init__.py + pyproject.toml
-# auto-publishes on merge; an unchanged version is a no-op. This mirrors the
-# alpha-engine-lib / morning-signal / mnemon publish-on-main pattern and
-# eliminates the tag-triggered release.yml's "forgot to cut a tag" lapse that
-# left rc1/rc2/rc3 to be hand-uploaded via twine.
+# The one release step. A push to main that changed the package since the last release builds it as the next
+# patch version, tags that commit and publishes it. The Git tag is the version's only home
+# (setuptools-scm in pyproject.toml), so no pull request edits a version and nothing pushes a commit to main.
 #
-# OIDC Trusted Publishing — no API token in repo secrets. The PyPI side needs
-# a one-time Trusted Publisher entry registered at
-# https://pypi.org/manage/project/flow-doctor/settings/publishing/
-#   owner=cipher813, repo=flow-doctor, workflow=publish.yml, environment=pypi
-# Until that entry exists, the publish job fails with `invalid-publisher`.
-#
-# Companion workflow auto-tag.yml cuts the matching vX.Y.Z git tag on the
-# same push; version-bump-check.yml is the PR-time guard that ensures a
-# flow_doctor/** change carries a fresh version for both to act on.
+# For a minor or major release, push an annotated tag (git tag -a v1.2.0) on the newest main commit and start this
+# workflow by hand. After a failed run, the next run on main (or one started by hand) publishes what is missing.
+# PyPI's trusted publisher names this file and the environment "pypi": renaming either stops publishing.
+
 on:
   push:
-    branches:
-      - main
-  # Manual fallback for re-publishing if a main-push event was missed.
+    branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
+# One release at a time. A waiting run may be replaced by a newer one, whose commit holds its changes too.
+concurrency:
+  group: publish
+
+permissions: {}
 
 jobs:
   build:
     name: Build sdist + wheel
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+      sha: ${{ steps.next.outputs.sha }}
+      tag: ${{ steps.next.outputs.tag }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          python-version: "3.12"
+          ref: main  # the tip: runs can start out of order
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: nousergon/nousergon-lib/.github/actions/next-release@190bce9912d9c627743e876c7075549a73a0e8c2
+        id: next
+        with:
+          package: flow-doctor
+          paths: flow_doctor pyproject.toml
 
-      - name: Install build deps
+  tag:
+    name: Tag the release
+    needs: build
+    if: needs.build.outputs.tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.build.outputs.sha }}
+          TAG: ${{ needs.build.outputs.tag }}
         run: |
-          python -m pip install --upgrade pip
-          pip install build twine
-
-      - name: Build sdist + wheel
-        run: python -m build
-
-      - name: Verify artifacts with twine check
-        run: twine check dist/*
-
-      - name: Upload artifacts
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: dist
-          path: dist/
+          set -euo pipefail
+          # A second attempt, or a tag pushed by hand, finds the tag on the same commit.
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha 2>/dev/null)" != "$SHA" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$SHA" --silent
+          fi
 
   publish:
     name: Publish to PyPI
-    needs: build
+    needs: tag
     runs-on: ubuntu-latest
-    # OIDC trusted-publishing requires id-token: write at the job level.
-    # No PYPI_API_TOKEN secret is used — PyPI verifies the workflow identity.
+    timeout-minutes: 15
     permissions:
-      contents: read
-      id-token: write
+      id-token: write  # PyPI trusted publishing: no token is stored
     environment:
       name: pypi
       url: https://pypi.org/project/flow-doctor/
     steps:
-      - name: Download build artifacts
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
           name: dist
           path: dist/
-
-      - name: Publish to PyPI
-        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # release/v1 @ v1.14.3
         with:
-          # Idempotent: an unchanged version (no bump this push) is skipped,
-          # not an error — so publish-on-every-main-push is safe.
-          skip-existing: true
+          skip-existing: true  # a second attempt after an upload that did succeed

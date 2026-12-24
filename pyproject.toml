@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools>=68.0", "wheel"]
+requires = ["setuptools>=80", "setuptools-scm==10.3.4"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "flow-doctor"
-version = "0.21.0"
+dynamic = ["version"]  # from the Git tag, see .github/workflows/publish.yml
 description = "Pipeline error handler: capture, deduplicate, diagnose, and auto-fix failures."
 readme = "README.md"
 requires-python = ">=3.9"
@@ -101,6 +101,14 @@ flow-doctor = "flow_doctor.fix.cli:main"
 
 [project.entry-points.pytest11]
 flow_doctor_testing = "flow_doctor.testing._plugin"
+
+[tool.setuptools_scm]
+version_file = "flow_doctor/_version.py"  # the running code's version, which core/provenance.py compares with the installed one
+# An archive from GitHub carries its version in .git_archival.txt. Any other copy without Git history has none.
+fallback_version = "0.0.0"
+
+[tool.setuptools]
+include-package-data = false  # setuptools-scm would ship every tracked file; package-data below is the list
 
 [tool.setuptools.packages.find]
 include = ["flow_doctor*"]
